@@ -258,10 +258,10 @@ A surviving in-sync replica becomes the new leader.
 if ($leaderId -in @('1','2','3')) { docker compose stop "broker-$leaderId" } else { Write-Host "No valid leader found. Do not stop anything." }
 ```
 ### Output
-```
+
 [+] stop 1/1
 ✔ Container kafka-classroom-broker-1-1 Stopped     3.5s
-```                                                               ### Insert one more
+`                                                               ### Insert one more
 ```
  @('after-second-failure') | docker compose exec -T tools kafka-console-producer --bootstrap-server broker-1:9092,broker-2:9092,broker-3:9092 --topic demo-failover --producer-property acks=all --producer-property delivery.timeout.ms=30000 --producer-property request.timeout.ms=10000 --sync
 ```
