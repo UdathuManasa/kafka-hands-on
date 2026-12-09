@@ -276,13 +276,17 @@ if ($leaderId -in @('1','2','3')) { docker compose stop "broker-$leaderId" } els
 docker compose exec -T tools kafka-topics --bootstrap-server broker-1:9092,broker-2:9092,broker-3:9092 --describe --topic demo-failover
 ```
 ### Output
-```[2026-12-09 16:02:59,716] WARN Couldn't resolve server broker-1:9092 from bootstrap.servers as DNS resolution failed for broker-1 (org.apache.kafka.clients.ClientUtils)
+```
+[2026-12-09 16:02:59,716] WARN Couldn't resolve server broker-1:9092 from bootstrap.servers as DNS resolution failed for broker-1 (org.apache.kafka.clients.ClientUtils)
 Topic: demo-failover    TopicId: wZ8NtLJKSu2xPOs5TAxICQ PartitionCount: 1       ReplicationFactor: 3    Configs: min.insync.replicas=2,unclean.leader.election.enable=false
-        Topic: demo-failover    Partition: 0    Leader: 2       Replicas: 1,2,3 Isr: 2,3```
+        Topic: demo-failover    Partition: 0    Leader: 2       Replicas: 1,2,3 Isr: 2,3
+```
 
 ### Read through broker 3
 
-``` docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-3:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true```
+```
+docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-3:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true
+```
 
 ### Output
 
@@ -291,9 +295,11 @@ Offset:1        after-failure
 Offset:2        after-second-failure
 Processed a total of 3 messages
 
-### ### Read through broker 2
+### Read through broker 2
 
-```docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-2:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true```
+```
+docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-2:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true
+```
 
 ### Output
 
@@ -305,14 +311,18 @@ Processed a total of 3 messages
 ### Read through Broker 1
 
 
-```docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-1:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true```
+```
+docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-1:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true
+```
 
 ### Output
 
 [2026-12-09 16:11:50,143] WARN Couldn't resolve server broker-1:9092 from bootstrap.servers as DNS resolution failed for broker-1 (org.apache.kafka.clients.ClientUtils)
 
 ### Up the Broker 1 again
-```docker compose start broker-1```
+```
+docker compose start broker-1
+```
 ### Output
 [+] start 1/1
  ✔ Container kafka-classroom-broker-1-1 Started 
@@ -320,7 +330,9 @@ Processed a total of 3 messages
 ### Read through Broker 1
 
 
-```docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-1:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true```
+```
+docker compose exec -T tools kafka-console-consumer --bootstrap-server broker-1:9092 --topic demo-failover --partition 0 --offset earliest --max-messages 3 --timeout-ms 15000 --property print.offset=true
+```
 
 ### Output
 
@@ -346,7 +358,7 @@ docker compose exec broker-1 bash -c "grep '^log.dirs=' /etc/kafka/kafka.propert
 
 Let's use commands available in the container.
 
-## **Step 1 — List the Kafka data directory**
+**Step 1 — List the Kafka data directory**
 
 ```
 docker compose exec broker-1 bash -c "ls -lah /var/lib/kafka/data"
@@ -428,7 +440,7 @@ drwxr-xr-x  2 appuser appuser 4.0K Dec  9 16:13 demo-log-0
 -rw-r--r--  1 appuser appuser 1.4K Dec  9 16:16 replication-offset-checkpoint
 ```
 
-## **Step 2 — Find the partition directory**
+**Step 2 — Find the partition directory**
 
 ```
 docker compose exec broker-1 bash -c "ls -lah /var/lib/kafka/data/demo-failover-0"
@@ -450,7 +462,7 @@ drwxrwxr-x 63 appuser root    4.0K Dec  9 16:16 ..
 
 These are Kafka's local log segment and index files.
 
-## **Step 3 — Inspect broker 1's local records**
+**Step 3 — Inspect broker 1's local records**
 
 Use Kafka's dump-log utility:
 
@@ -472,7 +484,7 @@ baseOffset: 2 lastOffset: 2 count: 1 baseSequence: 0 lastSequence: 0 producerId:
 | offset: 2 CreateTime: 1796832158831 keySize: -1 valueSize: 20 sequence: 0 headerKeys: [] payload: after-second-failure
 ```
 
-## **Step 4 — Compare with broker 2**
+**Step 4 — Compare with broker 2**
 
 ```
 docker compose exec broker-2 bash -c "kafka-dump-log --files /var/lib/kafka/data/demo-failover-0/00000000000000000000.log --print-data-log"
