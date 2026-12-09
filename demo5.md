@@ -504,3 +504,109 @@ baseOffset: 2 lastOffset: 2 count: 1 baseSequence: 0 lastSequence: 0 producerId:
 ```
 
 This compares the local log contents on the two brokers.
+
+
+## Third attempt to stop the broker
+
+**Stop one broker-1**
+```
+if ($leaderId -in @('1','2','3')) { docker compose stop "broker-$leaderId" } else { Write-Host "No valid leader found. Do not stop anything." }
+```
+**Output**
+```
+[+] stop 1/1
+ ✔ Container kafka-classroom-broker-1-1 Stopped                                                                                                         3.4s
+```
+
+**Insert one more**
+```
+@('after-third-failure') | docker compose exec -T tools kafka-console-producer --bootstrap-server broker-1:9092,broker-2:9092,broker-3:9092 --topic demo-failover --producer-property acks=all --producer-property delivery.timeout.ms=30000 --producer-property request.timeout.ms=10000 --sync
+```
+**Output**
+```
+[2026-12-09 16:31:24,195] WARN Couldn't resolve server broker-1:9092 from bootstrap.servers as DNS resolution failed for broker-1 (org.apache.kafka.clients.ClientUtils)
+```
+
+**check current statue**
+```
+docker compose exec -T tools kafka-topics --bootstrap-server broker-1:9092,broker-2:9092,broker-3:9092 --describe --topic demo-failover
+```
+**Output**
+```
+[2026-12-09 16:32:24,528] WARN Couldn't resolve server broker-1:9092 from bootstrap.servers as DNS resolution failed for broker-1 (org.apache.kafka.clients.ClientUtils)
+Topic: demo-failover    TopicId: wZ8NtLJKSu2xPOs5TAxICQ PartitionCount: 1       ReplicationFactor: 3    Configs: min.insync.replicas=2,unclean.leader.election.enable=false
+        Topic: demo-failover    Partition: 0    Leader: 2       Replicas: 1,2,3 Isr: 2,3
+
+```
+
+**Read the log file of broker-2**
+```
+docker compose exec broker-2 bash -c "kafka-dump-log --files /var/lib/kafka/data/demo-failover-0/00000000000000000000.log --print-data-log"
+Dumping /var/lib/kafka/data/demo-failover-0/00000000000000000000.log
+```
+**Output**
+```
+Log starting offset: 0
+baseOffset: 0 lastOffset: 0 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6001 producerEpoch: 0 partitionLeaderEpoch: 0 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 0 CreateTime: 1796831370766 size: 82 magic: 2 compresscodec: none crc: 638581570 isvalid: true
+| offset: 0 CreateTime: 1796831370766 keySize: -1 valueSize: 14 sequence: 0 headerKeys: [] payload: before-failure
+baseOffset: 1 lastOffset: 1 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6002 producerEpoch: 0 partitionLeaderEpoch: 1 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 82 CreateTime: 1796831659601 size: 81 magic: 2 compresscodec: none crc: 3806106200 isvalid: true
+| offset: 1 CreateTime: 1796831659601 keySize: -1 valueSize: 13 sequence: 0 headerKeys: [] payload: after-failure
+baseOffset: 2 lastOffset: 2 count: 1 baseSequence: 0 lastSequence: 0 producerId: 5001 producerEpoch: 0 partitionLeaderEpoch: 3 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 163 CreateTime: 1796832158831 size: 88 magic: 2 compresscodec: none crc: 3408630412 isvalid: true
+| offset: 2 CreateTime: 1796832158831 keySize: -1 valueSize: 20 sequence: 0 headerKeys: [] payload: after-second-failure
+baseOffset: 3 lastOffset: 3 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6003 producerEpoch: 0 partitionLeaderEpoch: 5 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 251 CreateTime: 1796833884443 size: 87 magic: 2 compresscodec: none crc: 4149275414 isvalid: true
+| offset: 3 CreateTime: 1796833884443 keySize: -1 valueSize: 19 sequence: 0 headerKeys: [] payload: after-third-failure
+```
+Now you can see all 4 records
+
+**Try to read from broker 1 which is not working**
+```
+docker compose exec broker-1 bash -c "kafka-dump-log --files /var/lib/kafka/data/demo-failover-0/00000000000000000000.log --print-data-log"
+```
+**Output**
+```
+service "broker-1" is not running
+```
+
+**Up the Broker-1**
+```
+docker compose start broker-1
+```
+**Output**
+```
+[+] start 1/1
+ ✔ Container kafka-classroom-broker-1-1 Started   
+```  
+**Now read the log of broker 1 you can see last record is missing**
+```
+docker compose exec broker-1 bash -c "kafka-dump-log --files /var/lib/kafka/data/demo-failover-0/00000000000000000000.log --print-data-log"
+```
+**Output**
+```
+Dumping /var/lib/kafka/data/demo-failover-0/00000000000000000000.log
+Log starting offset: 0
+baseOffset: 0 lastOffset: 0 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6001 producerEpoch: 0 partitionLeaderEpoch: 0 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 0 CreateTime: 1796831370766 size: 82 magic: 2 compresscodec: none crc: 638581570 isvalid: true
+| offset: 0 CreateTime: 1796831370766 keySize: -1 valueSize: 14 sequence: 0 headerKeys: [] payload: before-failure
+baseOffset: 1 lastOffset: 1 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6002 producerEpoch: 0 partitionLeaderEpoch: 1 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 82 CreateTime: 1796831659601 size: 81 magic: 2 compresscodec: none crc: 3806106200 isvalid: true
+| offset: 1 CreateTime: 1796831659601 keySize: -1 valueSize: 13 sequence: 0 headerKeys: [] payload: after-failure
+baseOffset: 2 lastOffset: 2 count: 1 baseSequence: 0 lastSequence: 0 producerId: 5001 producerEpoch: 0 partitionLeaderEpoch: 3 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 163 CreateTime: 1796832158831 size: 88 magic: 2 compresscodec: none crc: 3408630412 isvalid: true
+| offset: 2 CreateTime: 1796832158831 keySize: -1 valueSize: 20 sequence: 0 headerKeys: [] payload: after-second-failure
+```
+
+
+**After few seconds broker-1 got updates**
+```
+docker compose exec broker-1 bash -c "kafka-dump-log --files /var/lib/kafka/data/demo-failover-0/00000000000000000000.log --print-data-log"
+```
+**Output**
+```
+Dumping /var/lib/kafka/data/demo-failover-0/00000000000000000000.log
+Log starting offset: 0
+baseOffset: 0 lastOffset: 0 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6001 producerEpoch: 0 partitionLeaderEpoch: 0 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 0 CreateTime: 1796831370766 size: 82 magic: 2 compresscodec: none crc: 638581570 isvalid: true
+| offset: 0 CreateTime: 1796831370766 keySize: -1 valueSize: 14 sequence: 0 headerKeys: [] payload: before-failure
+baseOffset: 1 lastOffset: 1 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6002 producerEpoch: 0 partitionLeaderEpoch: 1 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 82 CreateTime: 1796831659601 size: 81 magic: 2 compresscodec: none crc: 3806106200 isvalid: true
+| offset: 1 CreateTime: 1796831659601 keySize: -1 valueSize: 13 sequence: 0 headerKeys: [] payload: after-failure
+baseOffset: 2 lastOffset: 2 count: 1 baseSequence: 0 lastSequence: 0 producerId: 5001 producerEpoch: 0 partitionLeaderEpoch: 3 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 163 CreateTime: 1796832158831 size: 88 magic: 2 compresscodec: none crc: 3408630412 isvalid: true
+| offset: 2 CreateTime: 1796832158831 keySize: -1 valueSize: 20 sequence: 0 headerKeys: [] payload: after-second-failure
+baseOffset: 3 lastOffset: 3 count: 1 baseSequence: 0 lastSequence: 0 producerId: 6003 producerEpoch: 0 partitionLeaderEpoch: 5 isTransactional: false isControl: false deleteHorizonMs: OptionalLong.empty position: 251 CreateTime: 1796833884443 size: 87 magic: 2 compresscodec: none crc: 4149275414 isvalid: true
+| offset: 3 CreateTime: 1796833884443 keySize: -1 valueSize: 19 sequence: 0 headerKeys: [] payload: after-third-failure
+```
