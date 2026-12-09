@@ -90,3 +90,4 @@ docker compose down --volumes
  ✔ Network kafka-classroom_default      Removed                                                                     0.3s
 
 ```
+# This is will create again if we up the server
