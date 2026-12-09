@@ -297,3 +297,5 @@ One nuance: the tombstone can be removed only in a later compaction pass, so don
 | Example: event history expires     | Example: latest user profile             |
 
 **Real-world use case:** Imagine a Kafka topic maintaining the latest profile state for millions of users. Instead of keeping every historical profile update forever, compaction can preserve the latest state for each user key.
+- Logical deletion: A consumer reads bob:null and understands that Bob must be removed from its local state.
+- Physical deletion: Kafka's background cleaner eventually removes the tombstone and obsolete records from the log segments.
